@@ -8,6 +8,7 @@ from foliosync import market
 def wire(monkeypatch):
     """Replace the network with a list of replies, and count the requests."""
     calls = []
+    real_client = httpx.Client
 
     def set_reply(reply):
         def handler(request):
@@ -15,7 +16,6 @@ def wire(monkeypatch):
             if isinstance(reply, Exception):
                 raise reply
             return reply
-        real_client = httpx.Client
         monkeypatch.setattr(market.httpx, "Client",
                             lambda **kw: real_client(transport=httpx.MockTransport(handler)))
         return calls
