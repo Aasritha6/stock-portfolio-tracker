@@ -65,7 +65,8 @@ Both use the password you typed. A damaged PDF gives a clear error (HTTP 400 in 
 **Concentration.** The Herfindahl-Hirschman index (HHI) is the sum of squared weights. Under 1,500 is
 usually called diversified and over 2,500 concentrated. Effective holdings is 10,000 / HHI.
 
-**News impact.** The LLM must answer in JSON. Alerts that name a holding you don't own, or a headline
+**News impact.** The LLM (`openai/gpt-oss-120b` on Groq by default, changed with `GROQ_MODEL`) must answer
+in JSON. An empty or malformed answer is shown as an error. Alerts that name a holding you don't own, or a headline
 number that wasn't in the list, are dropped. The text of the explanation itself is not checked.
 
 **Market data.** Good results are cached for five minutes. A failed feed is remembered for one minute,
@@ -85,4 +86,5 @@ weights are sent to Groq when you use the News impact tab; quantities, PAN and f
 - A holding whose price cell is blank counts as zero value.
 - The same fund held in two folios is counted once in the weights, so concentration is wrong for
   such a portfolio. The totals are still right.
-- The live news and market calls are tested with fake replies only.
+- The Groq and Anakin Wire calls are tested with fake replies only; the current default model has not been
+  called for real yet.
