@@ -138,7 +138,7 @@ with news_tab:
                 news = market.headlines()
             with st.spinner("Reading them against your holdings..."):
                 st.session_state.impact = (news, insights.analyse(portfolio, news))
-        except (market.MarketDataError, RuntimeError) as exc:
+        except (market.MarketDataError, insights.InsightError) as exc:
             st.error(f"Couldn't run the analysis: {exc}")
 
     if "impact" in st.session_state:

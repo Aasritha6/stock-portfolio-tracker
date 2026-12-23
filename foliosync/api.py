@@ -69,7 +69,10 @@ def news_impact(body: PortfolioIn):
     except market.MarketDataError as exc:
         raise HTTPException(503, f"news unavailable: {exc}") from exc
     p = Portfolio([Holding(**h.model_dump()) for h in body.holdings], source="api")
-    return {"headlines": news, **insights.analyse(p, news)}
+    try:
+        return {"headlines": news, **insights.analyse(p, news)}
+    except insights.InsightError as exc:
+        raise HTTPException(503, f"analysis unavailable: {exc}") from exc
 
 
 MARKET = {

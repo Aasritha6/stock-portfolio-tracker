@@ -10,12 +10,17 @@ from __future__ import annotations
 import json
 import os
 
-from groq import Groq
+from groq import Groq, GroqError
 
 from foliosync.analytics import weights
 from foliosync.parsers import Portfolio
 
 MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+
+
+class InsightError(RuntimeError):
+    pass
+
 
 PROMPT = """You are helping an Indian retail investor read today's market news.
 
@@ -44,7 +49,7 @@ Reply with JSON only:
 def analyse(portfolio: Portfolio, news: list[str], top_n: int = 12) -> dict:
     key = os.getenv("GROQ_API_KEY")
     if not key:
-        raise RuntimeError("GROQ_API_KEY is not set")
+        raise InsightError("GROQ_API_KEY is not set")
     if not news:
         return {"summary": "No headlines available right now.", "alerts": []}
 
@@ -53,20 +58,30 @@ def analyse(portfolio: Portfolio, news: list[str], top_n: int = 12) -> dict:
         headlines="\n".join(f"{i}. {h}" for i, h in enumerate(news, 1)),
         holdings="\n".join(f"- {name} ({pct:.1f}%)" for name, pct in w),
     )
-    resp = Groq(api_key=key).chat.completions.create(
-        model=MODEL,
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.2,
-        response_format={"type": "json_object"},
-    )
-    return clean(json.loads(resp.choices[0].message.content), {name for name, _ in w}, news)
+    try:
+        resp = Groq(api_key=key, timeout=30).chat.completions.create(
+            model=MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.2,
+            response_format={"type": "json_object"},
+        )
+    except GroqError as exc:
+        raise InsightError(f"the Groq request failed ({type(exc).__name__})") from exc
+
+    try:
+        answer = json.loads(resp.choices[0].message.content or "")
+    except ValueError as exc:
+        raise InsightError("the model's answer was not valid JSON") from exc
+    if not isinstance(answer, dict):
+        raise InsightError("the model's answer was not in the expected format")
+    return clean(answer, {name for name, _ in w}, news)
 
 
 def clean(raw: dict, holdings: set[str], news: list[str]) -> dict:
     """Keep only alerts that point at a real holding and a real headline."""
     by_lower = {h.lower(): h for h in holdings}
     alerts = []
-    for a in raw.get("alerts", []):
+    for a in raw.get("alerts") or []:
         if not isinstance(a, dict):
             continue
         holding = by_lower.get(str(a.get("holding", "")).strip().lower())
