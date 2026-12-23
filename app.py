@@ -40,7 +40,7 @@ def inr(x: float) -> str:
 # ── load ───────────────────────────────────────────────────────────────────────
 st.sidebar.markdown("### FolioSync")
 upload = st.sidebar.file_uploader("Holdings CSV or CAS PDF", type=["csv", "pdf"])
-password = st.sidebar.text_input("CAS password (PAN)", type="password") if upload and upload.name.lower().endswith(".pdf") else ""
+password = st.sidebar.text_input("PDF password (often your PAN)", type="password") if upload and upload.name.lower().endswith(".pdf") else ""
 use_sample = st.sidebar.button("Use sample portfolio", use_container_width=True)
 st.sidebar.caption("Files are parsed in memory and not stored.")
 

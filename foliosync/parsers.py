@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import io
 import re
-import tempfile
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
 
+import casparser
 import pandas as pd
+import pypdfium2 as pdfium
 
 
 @dataclass
@@ -126,35 +126,34 @@ def parse_csv(data: bytes) -> Portfolio:
 
 # -- CAS PDF -----------------------------------------------------------------------
 def parse_cas_pdf(data: bytes, password: str = "") -> Portfolio:
-    """casparser handles real CAMS/KFintech statements. If it can't, fall back to
-    reading the text and matching 'Fund: ... Units ... NAV ... Value ... Invested' lines."""
-    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
-        tmp.write(data)
-        path = Path(tmp.name)
+    """casparser handles the CAMS/KFintech layout. If it can't, fall back to reading
+    the text and matching 'Fund: ... Units ... NAV ... Value ... Invested' lines."""
+    password = _working_password(data, password.strip())
     try:
+        return _parse_with_casparser(data, password)
+    except Exception:  # noqa: BLE001 - not a CAS casparser understands
+        portfolio = _parse_cas_text(_pdf_text(data, password))
+        if portfolio is None:
+            raise ParseError("Couldn't find any fund holdings in this PDF.") from None
+        return portfolio
+
+
+def _working_password(data: bytes, password: str) -> str:
+    """Return the password that opens the PDF: as typed, or in capitals because PANs are."""
+    for candidate in (password, password.upper()):
         try:
-            return _parse_with_casparser(path, password)
-        except PasswordRequired:
-            raise
-        except Exception:  # noqa: BLE001 - not a CAS casparser understands
-            portfolio = _parse_cas_text(_pdf_text(path))
-            if portfolio is None:
-                raise ParseError("Couldn't find any fund holdings in this PDF.") from None
-            return portfolio
-    finally:
-        path.unlink(missing_ok=True)
+            pdfium.PdfDocument(data, password=candidate).close()
+            return candidate
+        except pdfium.PdfiumError as exc:
+            if "password" not in str(exc).lower():
+                raise ParseError("This file could not be read as a PDF. It may be damaged.") from exc
+    if password:
+        raise PasswordRequired("That password did not open the PDF.")
+    raise PasswordRequired("This PDF is password-protected. Enter its password, which is often your PAN.")
 
 
-def _parse_with_casparser(path: Path, password: str) -> Portfolio:
-    import casparser
-
-    try:
-        cas = casparser.read_cas_pdf(str(path), password=password.strip().upper(), output="dict")
-    except Exception as exc:
-        msg = str(exc).lower()
-        if any(w in msg for w in ("password", "decrypt", "encrypted")):
-            raise PasswordRequired("This CAS is password-protected; the password is your PAN.") from exc
-        raise
+def _parse_with_casparser(data: bytes, password: str) -> Portfolio:
+    cas = casparser.read_cas_pdf(io.BytesIO(data), password=password, output="dict")
     if hasattr(cas, "model_dump"):
         cas = cas.model_dump()
 
@@ -178,14 +177,15 @@ def _parse_with_casparser(path: Path, password: str) -> Portfolio:
     return Portfolio(holdings=holdings, source="cas", investor={"name": info.get("name", "")})
 
 
-def _pdf_text(path: Path) -> str:
-    import pypdfium2 as pdfium
-
-    pdf = pdfium.PdfDocument(str(path))
+def _pdf_text(data: bytes, password: str) -> str:
     try:
-        return "\n".join(page.get_textpage().get_text_bounded() for page in pdf)
-    finally:
-        pdf.close()
+        pdf = pdfium.PdfDocument(data, password=password)
+        try:
+            return "\n".join(page.get_textpage().get_text_bounded() for page in pdf)
+        finally:
+            pdf.close()
+    except pdfium.PdfiumError as exc:
+        raise ParseError("This PDF opened, but its pages could not be read. It may be damaged.") from exc
 
 
 FUND_LINE = re.compile(
