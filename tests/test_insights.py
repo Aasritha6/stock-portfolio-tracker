@@ -56,3 +56,29 @@ def test_api_returns_503_when_groq_is_unavailable(fake_groq, monkeypatch):
     assert client.post("/api/news-impact", json=body).status_code == 503
     monkeypatch.delenv("GROQ_API_KEY")
     assert client.post("/api/news-impact", json=body).status_code == 503
+
+
+def test_model_can_be_changed_after_import(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    seen = []
+
+    class FakeGroq:
+        def __init__(self, **kw):
+            self.chat = self.completions = self
+
+        def create(self, model, **kw):
+            seen.append(model)
+            raise groq.GroqError("stop here")
+
+    monkeypatch.setattr(insights, "Groq", FakeGroq)
+    for value in ("", "my-model"):
+        monkeypatch.setenv("GROQ_MODEL", value)
+        with pytest.raises(insights.InsightError):
+            insights.analyse(PORTFOLIO, ["Rupee rises"])
+    assert seen == ["openai/gpt-oss-120b", "my-model"]
+
+
+def test_empty_answer_has_its_own_message(fake_groq):
+    fake_groq(completion(""))
+    with pytest.raises(insights.InsightError, match="empty"):
+        insights.analyse(PORTFOLIO, ["Rupee rises"])

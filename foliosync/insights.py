@@ -15,7 +15,7 @@ from groq import Groq, GroqError
 from foliosync.analytics import weights
 from foliosync.parsers import Portfolio
 
-MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 
 
 class InsightError(RuntimeError):
@@ -60,7 +60,7 @@ def analyse(portfolio: Portfolio, news: list[str], top_n: int = 12) -> dict:
     )
     try:
         resp = Groq(api_key=key, timeout=30).chat.completions.create(
-            model=MODEL,
+            model=os.getenv("GROQ_MODEL") or DEFAULT_MODEL,
             messages=[{"role": "user", "content": prompt}],
             temperature=0.2,
             response_format={"type": "json_object"},
@@ -68,8 +68,11 @@ def analyse(portfolio: Portfolio, news: list[str], top_n: int = 12) -> dict:
     except GroqError as exc:
         raise InsightError(f"the Groq request failed ({type(exc).__name__})") from exc
 
+    content = resp.choices[0].message.content
+    if not content:
+        raise InsightError("the model returned an empty answer")
     try:
-        answer = json.loads(resp.choices[0].message.content or "")
+        answer = json.loads(content)
     except ValueError as exc:
         raise InsightError("the model's answer was not valid JSON") from exc
     if not isinstance(answer, dict):
