@@ -8,12 +8,12 @@ so the analytics and the UI never care where the data came from.
 """
 from __future__ import annotations
 
+import csv
 import io
 import re
 from dataclasses import asdict, dataclass, field
 
 import casparser
-import pandas as pd
 import pypdfium2 as pdfium
 
 
@@ -62,19 +62,28 @@ class PasswordRequired(ParseError):
 # -- CSV (Zerodha / Groww / generic) -------------------------------------------
 COLUMN_ALIASES = {
     "name": ["symbol", "instrument", "stock name", "instrument name", "scrip name", "name", "scheme name"],
-    "quantity": ["qty.", "qty", "quantity", "units", "shares"],
-    "avg_cost": ["avg. cost", "avg cost", "average cost", "avg. price", "average price", "buy price"],
+    "quantity": ["qty.", "qty", "quantity", "quantity available", "units", "shares"],
+    "avg_cost": ["avg. cost", "avg cost", "average cost", "avg. price", "avg price", "average price",
+                 "average buy price", "avg. buy price", "avg buy price", "buy price"],
     "invested": ["invested", "invested value", "cost value", "buy value"],
-    "value": ["cur. val", "current value", "market value", "present value", "value"],
-    "price": ["ltp", "current price", "market price", "close price", "price", "nav"],
+    "value": ["cur. val", "current value", "market value", "present value", "closing value", "value"],
+    "price": ["ltp", "current price", "market price", "close price", "closing price",
+              "previous closing price", "price", "nav"],
 }
 
 
 def _to_float(x) -> float:
-    if x is None or (isinstance(x, float) and pd.isna(x)):
-        return 0.0
-    cleaned = re.sub(r"[^\d.\-]", "", str(x))  # drop ₹, commas, spaces
-    return float(cleaned) if cleaned not in ("", "-", ".") else 0.0
+    text = str(x).lower().replace("rs.", "").replace(",", "")
+    if not re.search(r"\d", text):
+        return 0.0  # blank, "-", None
+    try:
+        return float(text)
+    except ValueError:
+        pass
+    try:
+        return float(re.sub(r"[^\d.\-]", "", text))  # drop the rupee sign and other text
+    except ValueError:
+        raise ParseError(f"Couldn't read {str(x)!r} as a number.") from None
 
 
 def _find_column(columns: list[str], aliases: list[str]) -> str | None:
@@ -85,42 +94,49 @@ def _find_column(columns: list[str], aliases: list[str]) -> str | None:
     return None
 
 
-def parse_csv(data: bytes) -> Portfolio:
-    df = None
-    for enc in ("utf-8-sig", "utf-8", "cp1252", "latin1"):
-        try:
-            df = pd.read_csv(io.BytesIO(data), encoding=enc)
-            break
-        except UnicodeDecodeError:
-            continue
-    if df is None or df.empty:
-        raise ParseError("Couldn't read the CSV or it has no rows.")
+def _read_table(data: bytes) -> tuple[list[str], list[dict]]:
+    """Return the header and the rows under it. Broker files often start with the client
+    name, a date and totals, so the header is the first line that has both a name column
+    and a quantity column."""
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("latin1")
+    try:
+        lines = [line for line in csv.reader(io.StringIO(text)) if any(cell.strip() for cell in line)]
+    except csv.Error as exc:
+        raise ParseError(f"This file could not be read as a CSV: {exc}") from exc
+    if not lines:
+        raise ParseError("The CSV is empty.")
+    for i, line in enumerate(lines):
+        if _find_column(line, COLUMN_ALIASES["name"]) and _find_column(line, COLUMN_ALIASES["quantity"]):
+            return line, [dict(zip(line, row)) for row in lines[i + 1:]]
+    raise ParseError(f"Need at least a name/symbol and a quantity column. The first line is: {lines[0]}")
 
-    cols = {key: _find_column(list(df.columns), aliases) for key, aliases in COLUMN_ALIASES.items()}
-    if not cols["name"] or not cols["quantity"]:
-        raise ParseError(f"Need at least a name/symbol and a quantity column. Found: {list(df.columns)}")
+
+def parse_csv(data: bytes) -> Portfolio:
+    header, rows = _read_table(data)
+    cols = {key: _find_column(header, aliases) for key, aliases in COLUMN_ALIASES.items()}
+    if not cols["avg_cost"] and not cols["invested"]:
+        raise ParseError(f"No cost column found (such as 'Avg. cost' or 'Invested'). Found: {header}")
+    if not cols["price"] and not cols["value"]:
+        raise ParseError(f"No current price column found (such as 'LTP' or 'Current value'). Found: {header}")
 
     holdings = []
-    for _, row in df.iterrows():
-        name = str(row[cols["name"]]).strip()
-        qty = _to_float(row[cols["quantity"]])
-        if not name or name.lower() == "nan" or qty <= 0:
+    for row in rows:
+        name = row.get(cols["name"], "").strip()
+        qty = _to_float(row.get(cols["quantity"]))
+        if not name or qty <= 0:
             continue
-        price = _to_float(row[cols["price"]]) if cols["price"] else 0.0
-        if cols["invested"]:
-            invested = _to_float(row[cols["invested"]])
-        else:
-            invested = _to_float(row[cols["avg_cost"]]) * qty if cols["avg_cost"] else 0.0
-        if cols["value"]:
-            value = _to_float(row[cols["value"]])
-        elif price:
-            value = price * qty
-        else:
-            value = invested  # no price info at all: treat as flat
+        price = _to_float(row.get(cols["price"]))
+        invested = _to_float(row.get(cols["invested"])) or _to_float(row.get(cols["avg_cost"])) * qty
+        value = _to_float(row.get(cols["value"])) or price * qty
         holdings.append(Holding(name=name, kind="stock", quantity=qty, invested=invested,
                                 current_value=value, price=price or (value / qty)))
     if not holdings:
         raise ParseError("No valid rows found in the CSV.")
+    if not any(h.current_value for h in holdings):
+        raise ParseError("Every holding has a current value of zero. Check the price column.")
     return Portfolio(holdings=holdings, source="csv")
 
 
@@ -214,4 +230,6 @@ def _parse_cas_text(text: str) -> Portfolio | None:
 def parse_file(filename: str, data: bytes, password: str = "") -> Portfolio:
     if filename.lower().endswith(".pdf"):
         return parse_cas_pdf(data, password)
+    if filename.lower().endswith((".xls", ".xlsx")):
+        raise ParseError("Excel files are not supported. Open it and save it as CSV first.")
     return parse_csv(data)

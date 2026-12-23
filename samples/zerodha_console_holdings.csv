@@ -1,0 +1,12 @@
+Client ID,AB0000,,,,,,,,,,
+,,,,,,,,,,,
+Equity Holdings Statement as on 2026-01-01,,,,,,,,,,,
+,,,,,,,,,,,
+Summary,,,,,,,,,,,
+Invested Value,47000,,,,,,,,,,
+Present Value,52000.20,,,,,,,,,,
+Unrealized P&L,5000.20,,,,,,,,,,
+,,,,,,,,,,,
+Symbol,ISIN,Sector,Quantity Available,Quantity Discrepant,Quantity Long Term,Quantity Pledged (Margin),Quantity Pledged (Loan),Average Price,Previous Closing Price,Unrealized P&L,Unrealized P&L Pct.
+EXFOODS,INE000X01011,FMCG,20,0,20,0,0,1000.00,1200.00,4000.00,20.00
+EXPOWER,INE000X01029,ENERGY,60,0,0,0,0,450.00,466.67,1000.20,3.70
