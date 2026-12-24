@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from foliosync import insights, market
+from stock_portfolio_tracker import insights, market
 
 ROOT = Path(__file__).resolve().parent.parent
 

@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from foliosync import market
+from stock_portfolio_tracker import market
 
 
 @pytest.fixture

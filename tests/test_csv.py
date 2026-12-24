@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from foliosync import analytics
-from foliosync.parsers import ParseError, parse_csv, parse_file
+from stock_portfolio_tracker import analytics
+from stock_portfolio_tracker.parsers import ParseError, parse_csv, parse_file
 
 SAMPLES = Path(__file__).resolve().parent.parent / "samples"
 

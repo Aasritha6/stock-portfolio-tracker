@@ -1,6 +1,6 @@
 """REST API over the same functions the Streamlit app uses.
 
-    uvicorn foliosync.api:app --port 8000
+    uvicorn stock_portfolio_tracker.api:app --port 8000
 """
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from foliosync import analytics, insights, market
-from foliosync.parsers import Holding, ParseError, PasswordRequired, Portfolio, parse_file
+from stock_portfolio_tracker import analytics, insights, market
+from stock_portfolio_tracker.parsers import Holding, ParseError, PasswordRequired, Portfolio, parse_file
 
 load_dotenv()
 
-app = FastAPI(title="FolioSync API")
+app = FastAPI(title="Stock Portfolio Tracker API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:8501").split(","),
