@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import os
 
-from groq import Groq, GroqError
+from groq import AuthenticationError, Groq, GroqError
 
 from stock_portfolio_tracker.analytics import weights
 from stock_portfolio_tracker.parsers import Portfolio
@@ -45,10 +45,11 @@ Reply with JSON only:
 }}"""
 
 
-def analyse(portfolio: Portfolio, news: list[str], top_n: int = 12) -> dict:
-    key = os.getenv("GROQ_API_KEY")
+def analyse(portfolio: Portfolio, news: list[str], top_n: int = 12, own_key: str | None = None) -> dict:
+    """own_key is a visitor's Groq key. None means this app's key; "" means the visitor did not add one."""
+    key = os.getenv("GROQ_API_KEY") if own_key is None else own_key
     if not key:
-        raise InsightError("GROQ_API_KEY is not set")
+        raise InsightError("GROQ_API_KEY is not set" if own_key is None else "add your Groq key in the sidebar too")
     if not news:
         return {"summary": "No headlines available right now.", "alerts": []}
 
@@ -64,6 +65,8 @@ def analyse(portfolio: Portfolio, news: list[str], top_n: int = 12) -> dict:
             temperature=0.2,
             response_format={"type": "json_object"},
         )
+    except AuthenticationError as exc:
+        raise InsightError("Groq rejected the API key") from exc
     except GroqError as exc:
         raise InsightError(f"the Groq request failed ({type(exc).__name__})") from exc
 
