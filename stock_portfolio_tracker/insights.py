@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import os
 
-from groq import AuthenticationError, Groq, GroqError
+from groq import AuthenticationError, Groq, GroqError, RateLimitError
 
 from stock_portfolio_tracker.analytics import weights
 from stock_portfolio_tracker.parsers import Portfolio
@@ -67,6 +67,9 @@ def analyse(portfolio: Portfolio, news: list[str], top_n: int = 12, own_key: str
         )
     except AuthenticationError as exc:
         raise InsightError("Groq rejected the API key") from exc
+    except RateLimitError as exc:
+        raise InsightError("your Groq key has reached its limit. Try again in a minute" if own_key else
+                           "the free model is busy. Try again in a minute, or add your own keys in the sidebar") from exc
     except GroqError as exc:
         raise InsightError(f"the Groq request failed ({type(exc).__name__})") from exc
 

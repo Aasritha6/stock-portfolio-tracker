@@ -99,6 +99,23 @@ def test_wrong_keys_give_clear_errors_and_the_server_keys_are_not_used(network, 
     assert "bad-anakin-key" not in os.environ.values()
 
 
+@pytest.mark.parametrize("own, hint", [(False, "your own keys in the sidebar"), (True, "reached its limit")])
+def test_a_busy_model_is_explained_and_the_headlines_still_show(network, monkeypatch, own, hint):
+    from stock_portfolio_tracker import insights
+
+    def busy(**kwargs):
+        reply = httpx.Response(429, request=httpx.Request("POST", "https://api.groq.com"))
+        raise insights.RateLimitError("org_secret", response=reply, body=None)
+
+    monkeypatch.setattr(insights, "Groq", busy)
+    monkeypatch.setattr(limits, "NEWS", limits.DailyLimits("test", per_visitor=9, total=9))
+    monkeypatch.setattr(limits, "FEEDS", limits.DailyLimits("test", per_visitor=9, total=9))
+    page = open_page(*(("ann-groq-key", "ann-anakin-key") if own else ()))
+    check_news(page)
+    assert hint in page.error[0].value and "org_secret" not in page.error[0].value
+    assert "headline for" in text(page)
+
+
 def test_one_own_key_is_not_completed_with_a_server_key(network):
     page = open_page(groq="ann-groq-key")
     check_news(page)
@@ -111,6 +128,7 @@ def test_remove_key_goes_back_to_the_free_tries(network):
     page = open_page("ann-groq-key", "ann-anakin-key")
     click(page, "Remove key")
     assert "own_account" not in page.session_state
+    assert "No own key added." in [c.value for c in page.sidebar.caption]
     asked = len(network.requests)
     check_news(page)
     assert "your limit of 0" in page.warning[0].value
