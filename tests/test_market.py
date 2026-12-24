@@ -21,8 +21,7 @@ def wire(monkeypatch):
         return calls
 
     monkeypatch.setenv("ANAKIN_API_KEY", "test")
-    monkeypatch.setattr(market, "_cache", {})
-    monkeypatch.setattr(market, "_failures", {}, raising=False)
+    monkeypatch.setattr(market, "SHARED", market.Account())
     return set_reply
 
 

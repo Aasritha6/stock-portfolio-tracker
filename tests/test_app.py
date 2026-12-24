@@ -41,8 +41,8 @@ def test_file_without_prices_shows_an_error(app, csv):
 
 
 def test_old_alerts_are_cleared_when_the_portfolio_changes(app, monkeypatch):
-    monkeypatch.setattr(market, "headlines", lambda: ["Rupee rises"])
-    monkeypatch.setattr(insights, "analyse", lambda p, news: {"summary": "old summary", "alerts": []})
+    monkeypatch.setattr(market, "headlines", lambda own=None: ["Rupee rises"])
+    monkeypatch.setattr(insights, "analyse", lambda p, news, own_key=None: {"summary": "old summary", "alerts": []})
     app.session_state["file"] = ("x.csv", b"Symbol,Qty,Avg cost,LTP\nOLD,1,10,12\n")
     app.run()
     click(app, "Check today's news")
@@ -64,7 +64,7 @@ def test_sample_stays_selected_after_an_upload(app):
 
 def open_with_feeds(app, monkeypatch, reply):
     for name in ("market_breadth", "week52_highs", "ipos"):
-        monkeypatch.setattr(market, name, lambda: reply)
+        monkeypatch.setattr(market, name, lambda own=None: reply)
     app.run()
     click(app, "Use sample portfolio")
     return [c.value for c in app.caption if "unexpected reply" in c.value]
@@ -101,13 +101,14 @@ def test_news_check_stops_at_the_limit(app, monkeypatch):
     calls = []
     monkeypatch.setenv("GROQ_API_KEY", "not-a-real-key")
     monkeypatch.setenv("ANAKIN_API_KEY", "not-a-real-key")
-    monkeypatch.setattr(market, "call_wire", lambda *args: [])
-    monkeypatch.setattr(market, "headlines", lambda: ["Rupee rises"])
-    monkeypatch.setattr(insights, "analyse", lambda p, news: calls.append(1) or {"summary": "ok", "alerts": []})
+    monkeypatch.setattr(market, "call_wire", lambda *args, **kwargs: [])
+    monkeypatch.setattr(market, "headlines", lambda own=None: ["Rupee rises"])
+    monkeypatch.setattr(insights, "analyse", lambda p, news, own_key=None: calls.append(1) or {"summary": "ok", "alerts": []})
     monkeypatch.setattr(limits, "NEWS", limits.DailyLimits("test", per_visitor=1, total=9))
     app.run()
     click(app, "Use sample portfolio")
     click(app, "Check today's news")
     click(app, "Check today's news")
     assert calls == [1]
-    assert "your limit of 1" in app.warning[0].value
+    assert "your limit of 1" in app.warning[0].value and "your own key" in app.warning[0].value
+    assert "- Rupee rises" in [m.value for m in app.markdown]  # the headlines still show

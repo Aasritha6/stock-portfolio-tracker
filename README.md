@@ -32,6 +32,18 @@ The demo runs on a free server, so the first load can take a minute.
   market tab (Nifty breadth, 52-week highs, IPOs).
 - Offers the same functions as a REST API.
 
+## Use your own key
+
+Nobody needs a key to try the live demo. After the free news checks,
+the News impact tab still lists today's headlines, without matching them to your holdings. To carry on with the real model, open "Use your own
+key" in the sidebar and add your own Groq and Anakin keys. The demo's limits then don't apply, and its own key is
+never used for you, even if yours fails.
+
+Your key is kept only in your browser session's memory on the server. It is passed along as a function
+argument (`stock_portfolio_tracker/own_key.py`), and never put in a global variable, an environment variable, a shared
+cache, a log or a file. A test lets two visitors use the app at the same time and checks which key every
+request carried.
+
 ## Run it
 
 ```bash
@@ -42,7 +54,7 @@ streamlit run app.py
 
 Then click "Use sample portfolio", or upload a file from `samples/`. The Holdings tab needs no API
 key. The News impact tab needs `GROQ_API_KEY` and `ANAKIN_API_KEY` in `.env`, and the Market tab
-needs `ANAKIN_API_KEY`; without them, those tabs show a message saying which key is missing. News checks are limited per visitor and per
+needs `ANAKIN_API_KEY`; without them, those tabs show a message saying which key is missing. Free news checks are limited per visitor and per
 day (`stock_portfolio_tracker/limits.py`).
 
 Tests: `pytest -q` (no keys or network needed).

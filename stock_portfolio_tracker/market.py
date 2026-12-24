@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import time
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 import httpx
@@ -18,37 +19,47 @@ from stock_portfolio_tracker import limits
 BASE = "https://anakin.io"
 CACHE_TTL_S = 3600
 FAILURE_TTL_S = 60
-_cache: dict[tuple, tuple[float, object]] = {}
-_failures: dict[tuple, tuple[float, str]] = {}
 
 
 class MarketDataError(RuntimeError):
     pass
 
 
-def call_wire(action_id: str, params: dict | None = None) -> object:
-    key = os.getenv("ANAKIN_API_KEY")
+@dataclass
+class Account:
+    """An Anakin key and what was fetched with it. A visitor with their own key gets their own Account."""
+    api_key: str = field(default="", repr=False)
+    cache: dict[tuple, tuple[float, object]] = field(default_factory=dict)
+    failures: dict[tuple, tuple[float, str]] = field(default_factory=dict)
+
+
+SHARED = Account()  # everyone without a key: uses ANAKIN_API_KEY and the daily limit
+
+
+def call_wire(action_id: str, params: dict | None = None, own: Account | None = None) -> object:
+    account = own or SHARED
+    key = own.api_key if own else os.getenv("ANAKIN_API_KEY")
     if not key:
-        raise MarketDataError("ANAKIN_API_KEY is not set")
+        raise MarketDataError("add your Anakin key in the sidebar too" if own else "ANAKIN_API_KEY is not set")
 
     cache_key = (action_id, tuple(sorted((params or {}).items())))
-    hit = _cache.get(cache_key)
+    hit = account.cache.get(cache_key)
     if hit and time.time() - hit[0] < CACHE_TTL_S:
         return hit[1]
-    failure = _failures.get(cache_key)
+    failure = account.failures.get(cache_key)
     if failure and time.time() - failure[0] < FAILURE_TTL_S:
         raise MarketDataError(failure[1])
 
-    over_limit = limits.FEEDS.take("everyone")
+    over_limit = "" if own else limits.FEEDS.take("everyone")
     if over_limit:
         raise MarketDataError(over_limit)
 
     try:
         result = _run_task(action_id, params or {}, key)
     except MarketDataError as exc:
-        _failures[cache_key] = (time.time(), str(exc))
+        account.failures[cache_key] = (time.time(), str(exc))
         raise
-    _cache[cache_key] = (time.time(), result)
+    account.cache[cache_key] = (time.time(), result)
     return result
 
 
@@ -79,6 +90,8 @@ def _request(client: httpx.Client, method: str, path: str, key: str, body: dict 
         resp.raise_for_status()
         reply = resp.json()
     except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 401:
+            raise MarketDataError("Anakin rejected the API key") from exc
         raise MarketDataError(f"the market data service returned HTTP {exc.response.status_code}") from exc
     except httpx.HTTPError as exc:
         raise MarketDataError(f"could not reach the market data service ({type(exc).__name__})") from exc
@@ -89,8 +102,8 @@ def _request(client: httpx.Client, method: str, path: str, key: str, body: dict 
     return reply
 
 
-def headlines(limit: int = 8) -> list[str]:
-    data = call_wire("mc_news")
+def headlines(own: Account | None = None, limit: int = 8) -> list[str]:
+    data = call_wire("mc_news", own=own)
     if isinstance(data, dict):
         data = data.get("news") or data.get("articles") or data.get("data") or []
     if not isinstance(data, list):
@@ -99,16 +112,16 @@ def headlines(limit: int = 8) -> list[str]:
     return [t for t in titles if t][:limit]
 
 
-def ipos() -> object:
-    return call_wire("mc_ipo")
+def ipos(own: Account | None = None) -> object:
+    return call_wire("mc_ipo", own=own)
 
 
-def market_breadth() -> object:
-    return call_wire("et_advance_decline")
+def market_breadth(own: Account | None = None) -> object:
+    return call_wire("et_advance_decline", own=own)
 
 
-def week52_highs() -> object:
-    return call_wire("nse_52week_highlow")
+def week52_highs(own: Account | None = None) -> object:
+    return call_wire("nse_52week_highlow", own=own)
 
 
 def forex_reserves() -> object:

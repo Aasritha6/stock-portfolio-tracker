@@ -14,6 +14,7 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from stock_portfolio_tracker import analytics, insights, limits, market
+from stock_portfolio_tracker.own_key import own_keys
 from stock_portfolio_tracker.parsers import ParseError, PasswordRequired, parse_file
 
 load_dotenv()
@@ -38,8 +39,6 @@ def inr(x: float) -> str:
     return f"{sign}₹{s}"
 
 
-HAS_KEYS = bool(os.getenv("GROQ_API_KEY") and os.getenv("ANAKIN_API_KEY"))
-
 # ── load ───────────────────────────────────────────────────────────────────────
 st.sidebar.markdown("### Stock Portfolio Tracker")
 upload = st.sidebar.file_uploader("Holdings CSV or CAS PDF", type=["csv", "pdf"])
@@ -47,6 +46,17 @@ password = st.sidebar.text_input("PDF password (often your PAN)", type="password
 use_sample = st.sidebar.button("Use sample portfolio", width="stretch")
 st.sidebar.caption("Groww and Zerodha Console give an Excel file: open it and save it as CSV first. "
                    "Files are parsed in memory and not saved to disk.")
+keys = own_keys({"Groq": "https://console.groq.com/keys", "Anakin": "https://anakin.io/signup"})
+if any(keys.values()):
+    # With one own key, this app's keys are not used for the other service either.
+    if "own_account" not in st.session_state or st.session_state.own_account.api_key != keys["Anakin"]:
+        st.session_state.own_account = market.Account(keys["Anakin"])
+    own_account, own_groq_key = st.session_state.own_account, keys["Groq"]
+    has_keys = all(keys.values())
+else:
+    st.session_state.pop("own_account", None)
+    own_account, own_groq_key = None, None
+    has_keys = bool(os.getenv("GROQ_API_KEY") and os.getenv("ANAKIN_API_KEY"))
 
 previous = st.session_state.get("file")
 if use_sample:
@@ -142,20 +152,33 @@ with overview:
 with news_tab:
     st.caption("Today's headlines matched against your largest holdings. Describes exposure, not advice. "
                "This sends the names and weights of your 12 largest holdings to a language model on Groq.")
-    if not HAS_KEYS:
-        st.info("Demo mode: API keys are missing, so live news and market data are off. No language model is used.")
-    clicked = st.button("Check today's news", type="primary")
-    over_limit = limits.NEWS.take(limits.visitor_id(st.context.headers)) if clicked and HAS_KEYS else ""
-    if over_limit:
-        st.warning(f"{over_limit} The Holdings and Market tabs still work.")
-    elif clicked:
+    if own_account and not has_keys:
+        st.info("The news check needs both of your own keys, Groq and Anakin.")
+    elif not has_keys:
+        st.info("Demo mode: API keys are missing, so live news and market data are off. No language model is used. "
+                "You can add your own keys in the sidebar.")
+    if st.button("Check today's news", type="primary"):
+        st.session_state.pop("impact", None)
+        over_limit = ""
+        if has_keys and not own_account:
+            over_limit = limits.NEWS.take(limits.visitor_id(st.context.headers))
+        news = []
         try:
             with st.spinner("Fetching headlines..."):
-                news = market.headlines()
-            with st.spinner("Reading them against your holdings..."):
-                st.session_state.impact = (news, insights.analyse(portfolio, news))
+                news = market.headlines(own_account)
+            if over_limit:
+                st.warning(f"{over_limit} Until then, no language model is used: these are today's headlines, "
+                           "not matched to your holdings. The other tabs still work.")
+            else:
+                with st.spinner("Reading them against your holdings..."):
+                    st.session_state.impact = (news, insights.analyse(portfolio, news, own_key=own_groq_key))
         except (market.MarketDataError, insights.InsightError) as exc:
+            if over_limit:
+                st.warning(f"{over_limit} The other tabs still work.")
             st.error(f"Couldn't run the analysis: {exc}")
+        if "impact" not in st.session_state:
+            for h in news:
+                st.markdown(f"- {h}")
 
     if "impact" in st.session_state:
         news, result = st.session_state.impact
@@ -178,7 +201,7 @@ with market_tab:
         st.subheader(title)
         try:
             with st.spinner(""):
-                data = fn()
+                data = fn(own_account)
         except market.MarketDataError as exc:
             st.caption(f"Unavailable: {exc}")
             return None
