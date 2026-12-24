@@ -49,3 +49,14 @@ def test_old_alerts_are_cleared_when_the_portfolio_changes(app, monkeypatch):
     assert "old summary" in [m.value for m in app.markdown]
     click(app, "Use sample portfolio")
     assert "old summary" not in [m.value for m in app.markdown]
+
+
+def test_sample_stays_selected_after_an_upload(app):
+    app.run()
+    app.file_uploader[0].set_value(("mine.csv", b"Symbol,Qty,Avg cost,LTP\nMINE,1,10,12\n", "text/csv"))
+    app.run()
+    assert app.metric[0].value == "₹12"
+    click(app, "Use sample portfolio")
+    assert app.metric[0].value == "₹5,01,751"
+    click(app, "Check today's news")
+    assert app.metric[0].value == "₹5,01,751"

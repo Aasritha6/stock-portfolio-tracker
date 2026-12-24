@@ -48,7 +48,9 @@ st.sidebar.caption("Groww and Zerodha Console give an Excel file: open it and sa
 previous = st.session_state.get("file")
 if use_sample:
     st.session_state.file = ("sample.csv", Path("samples/zerodha_holdings.csv").read_bytes())
-elif upload:
+elif upload and upload.file_id != st.session_state.get("upload_id"):
+    # Only a new upload counts, so the sample is not replaced by an older upload on the next click.
+    st.session_state.upload_id = upload.file_id
     st.session_state.file = (upload.name, upload.getvalue())
 if st.session_state.get("file") != previous:
     st.session_state.pop("impact", None)  # alerts from the old portfolio no longer apply
