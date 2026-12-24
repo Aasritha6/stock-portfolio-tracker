@@ -60,3 +60,32 @@ def test_sample_stays_selected_after_an_upload(app):
     assert app.metric[0].value == "₹5,01,751"
     click(app, "Check today's news")
     assert app.metric[0].value == "₹5,01,751"
+
+
+def open_with_feeds(app, monkeypatch, reply):
+    for name in ("market_breadth", "week52_highs", "ipos"):
+        monkeypatch.setattr(market, name, lambda: reply)
+    app.run()
+    click(app, "Use sample portfolio")
+    return [c.value for c in app.caption if "unexpected reply" in c.value]
+
+
+@pytest.mark.parametrize("reply", ["maintenance", {"data": "maintenance"}, {"data": ["a"]}, {"data": None}, 5],
+                         ids=["text", "text inside data", "rows of text", "no data", "number"])
+def test_unexpected_market_reply_shows_a_note(app, monkeypatch, reply):
+    notes = open_with_feeds(app, monkeypatch, reply)
+    assert not app.exception
+    assert len(notes) == 3
+
+
+@pytest.mark.parametrize("reply", [{"data": [{"symbol": "TCS"}]}, [{"symbol": "TCS"}]], ids=["inside data", "plain list"])
+def test_market_rows_with_missing_columns_are_shown(app, monkeypatch, reply):
+    open_with_feeds(app, monkeypatch, reply)
+    assert not app.exception
+    assert any("TCS" in str(table.value) for table in app.dataframe if "new_52w_value" in table.value)
+
+
+def test_ipo_lists_are_shown(app, monkeypatch):
+    open_with_feeds(app, monkeypatch, {"data": {"recently_listed": [{"company": "Example IPO"}]}})
+    assert not app.exception
+    assert "**Recently listed**" in [m.value for m in app.markdown]

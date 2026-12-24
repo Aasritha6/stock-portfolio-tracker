@@ -174,25 +174,38 @@ with market_tab:
             return None
         return data
 
+    def table_rows(reply) -> list[dict]:
+        """The rows in a feed reply. If the reply has another shape, say so and return no rows."""
+        if reply is None:
+            return []
+        rows = reply.get("data") if isinstance(reply, dict) else reply
+        if isinstance(rows, list) and all(isinstance(row, dict) for row in rows):
+            return rows
+        st.caption("Unavailable: the feed sent an unexpected reply.")
+        return []
+
     a, b = st.columns(2)
     with a:
-        breadth = feed("Market breadth", market.market_breadth)
-        rows = breadth.get("data") if isinstance(breadth, dict) else None
+        rows = table_rows(feed("Market breadth", market.market_breadth))
         if rows:
             r = rows[0]
-            st.metric("Nifty 50", r.get("current"), f"{r.get('change')} ({r.get('change_pct')}%)")
+            st.metric("Nifty 50", str(r.get("current", "n/a")), f"{r.get('change')} ({r.get('change_pct')}%)")
             st.write(f"Advances {r.get('advances')} · Declines {r.get('declines')}")
     with b:
-        highs = feed("New 52-week highs", market.week52_highs)
-        rows = highs.get("data") if isinstance(highs, dict) else None
+        rows = table_rows(feed("New 52-week highs", market.week52_highs))
         if rows:
-            st.dataframe(pd.DataFrame(rows)[["symbol", "new_52w_value", "pct_change"]].head(8), hide_index=True)
+            columns = ["symbol", "new_52w_value", "pct_change"]
+            st.dataframe(pd.DataFrame(rows).reindex(columns=columns).head(8), hide_index=True)
 
     ipo = feed("IPOs", market.ipos)
-    if isinstance(ipo, dict):
-        ipo = ipo.get("data", ipo) if "subscription_status" not in ipo else ipo
-        for label, key in (("Open / subscribing", "subscription_status"), ("Recently listed", "recently_listed")):
-            items = ipo.get(key) or []
+    if isinstance(ipo, dict) and isinstance(ipo.get("data"), dict):
+        ipo = ipo["data"]
+    lists = (("Open / subscribing", "subscription_status"), ("Recently listed", "recently_listed"))
+    if isinstance(ipo, dict) and any(key in ipo for _, key in lists):
+        for label, key in lists:
+            items = table_rows(ipo.get(key) or [])
             if items:
                 st.markdown(f"**{label}**")
                 st.dataframe(pd.DataFrame(items).head(10), hide_index=True, use_container_width=True)
+    elif ipo is not None:
+        st.caption("Unavailable: the feed sent an unexpected reply.")
