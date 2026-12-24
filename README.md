@@ -3,6 +3,8 @@
 A portfolio tracker for Indian investors: upload a broker holdings CSV or a mutual fund CAS PDF
 and see where your money is, how concentrated it is, and which of today's headlines touch it.
 
+**Live demo:** https://stock-portfolio-tracker-ubjy.onrender.com (on a free server, so the first load can take a minute)
+
 ![Holdings tab with the made-up sample portfolio](docs/holdings.png)
 
 *The app running on the made-up sample portfolio, without API keys.*
