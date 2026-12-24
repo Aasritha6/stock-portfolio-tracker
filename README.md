@@ -26,7 +26,8 @@ streamlit run app.py
 
 Then click "Use sample portfolio", or upload a file from `samples/`. The Holdings tab needs no API
 key. The News impact tab needs `GROQ_API_KEY` and `ANAKIN_API_KEY` in `.env`, and the Market tab
-needs `ANAKIN_API_KEY`; without them, those tabs show a message saying which key is missing.
+needs `ANAKIN_API_KEY`; without them, those tabs show a message saying which key is missing. News checks are limited per visitor and per
+day (`stock_portfolio_tracker/limits.py`).
 
 Tests: `pytest -q` (no keys or network needed).
 REST API: `uvicorn stock_portfolio_tracker.api:app --port 8000`, then open http://localhost:8000/docs.
@@ -70,7 +71,7 @@ in JSON. An empty or malformed answer is shown as an error. Alerts that name a h
 number that wasn't in the list, are dropped. The summary and the
 explanations are not checked, so they can still be wrong.
 
-**Market data.** Good results are cached for five minutes. A failed request is remembered for one minute,
+**Market data.** Good results are cached for an hour. A failed request is remembered for one minute,
 so it doesn't slow every click but recovers soon after an outage.
 
 **Privacy.** The Streamlit app parses files in memory and does not save them to disk. The REST API

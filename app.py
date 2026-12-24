@@ -5,6 +5,7 @@ concentrated and which of today's headlines touch it.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -12,7 +13,7 @@ import plotly.express as px
 import streamlit as st
 from dotenv import load_dotenv
 
-from stock_portfolio_tracker import analytics, insights, market
+from stock_portfolio_tracker import analytics, insights, limits, market
 from stock_portfolio_tracker.parsers import ParseError, PasswordRequired, parse_file
 
 load_dotenv()
@@ -37,11 +38,13 @@ def inr(x: float) -> str:
     return f"{sign}₹{s}"
 
 
+HAS_KEYS = bool(os.getenv("GROQ_API_KEY") and os.getenv("ANAKIN_API_KEY"))
+
 # ── load ───────────────────────────────────────────────────────────────────────
 st.sidebar.markdown("### Stock Portfolio Tracker")
 upload = st.sidebar.file_uploader("Holdings CSV or CAS PDF", type=["csv", "pdf"])
 password = st.sidebar.text_input("PDF password (often your PAN)", type="password") if upload and upload.name.lower().endswith(".pdf") else ""
-use_sample = st.sidebar.button("Use sample portfolio", use_container_width=True)
+use_sample = st.sidebar.button("Use sample portfolio", width="stretch")
 st.sidebar.caption("Groww and Zerodha Console give an Excel file: open it and save it as CSV first. "
                    "Files are parsed in memory and not saved to disk.")
 
@@ -98,7 +101,7 @@ with overview:
         fig = px.bar(df.head(15).iloc[::-1], x="weight", y="name", orientation="h",
                      labels={"weight": "% of portfolio", "name": ""}, color_discrete_sequence=[INK])
         fig.update_layout(height=max(260, 28 * min(len(df), 15)), margin=dict(l=0, r=10, t=10, b=0))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     with right:
         st.subheader("Concentration")
         st.markdown(
@@ -122,7 +125,7 @@ with overview:
     st.subheader("All holdings")
     st.dataframe(
         df[["name", "quantity", "price", "invested", "current_value", "pnl", "pnl_pct", "weight"]],
-        hide_index=True, use_container_width=True,
+        hide_index=True, width="stretch",
         column_config={
             "name": "Holding",
             "quantity": st.column_config.NumberColumn("Qty / units", format="%.3f"),
@@ -137,8 +140,15 @@ with overview:
 
 # ── news impact ──────────────────────────────────────────────────────────────
 with news_tab:
-    st.caption("Today's headlines matched against your largest holdings. Describes exposure, not advice.")
-    if st.button("Check today's news", type="primary"):
+    st.caption("Today's headlines matched against your largest holdings. Describes exposure, not advice. "
+               "This sends the names and weights of your 12 largest holdings to a language model on Groq.")
+    if not HAS_KEYS:
+        st.info("Demo mode: API keys are missing, so live news and market data are off. No language model is used.")
+    clicked = st.button("Check today's news", type="primary")
+    over_limit = limits.NEWS.take(limits.visitor_id(st.context.headers)) if clicked and HAS_KEYS else ""
+    if over_limit:
+        st.warning(f"{over_limit} The Holdings and Market tabs still work.")
+    elif clicked:
         try:
             with st.spinner("Fetching headlines..."):
                 news = market.headlines()
@@ -206,6 +216,6 @@ with market_tab:
             items = table_rows(ipo.get(key) or [])
             if items:
                 st.markdown(f"**{label}**")
-                st.dataframe(pd.DataFrame(items).head(10), hide_index=True, use_container_width=True)
+                st.dataframe(pd.DataFrame(items).head(10), hide_index=True, width="stretch")
     elif ipo is not None:
         st.caption("Unavailable: the feed sent an unexpected reply.")

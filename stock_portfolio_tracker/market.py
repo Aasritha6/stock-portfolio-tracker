@@ -1,8 +1,8 @@
 """Market data through Anakin Wire.
 
 A wire call is asynchronous: POST a task, get a poll URL back, poll until the
-job is completed or failed. Results are cached for five minutes so the UI
-doesn't re-trigger slow scrapes on every rerun. Failures are remembered for one
+job is completed or failed. Results are cached for an hour, so visitors share them
+and the UI doesn't re-trigger slow scrapes on every rerun. Failures are remembered for one
 minute, so a broken feed doesn't slow every click but is tried again soon.
 """
 from __future__ import annotations
@@ -13,8 +13,10 @@ from datetime import date, timedelta
 
 import httpx
 
+from stock_portfolio_tracker import limits
+
 BASE = "https://anakin.io"
-CACHE_TTL_S = 300
+CACHE_TTL_S = 3600
 FAILURE_TTL_S = 60
 _cache: dict[tuple, tuple[float, object]] = {}
 _failures: dict[tuple, tuple[float, str]] = {}
@@ -36,6 +38,10 @@ def call_wire(action_id: str, params: dict | None = None) -> object:
     failure = _failures.get(cache_key)
     if failure and time.time() - failure[0] < FAILURE_TTL_S:
         raise MarketDataError(failure[1])
+
+    over_limit = limits.FEEDS.take("everyone")
+    if over_limit:
+        raise MarketDataError(over_limit)
 
     try:
         result = _run_task(action_id, params or {}, key)
