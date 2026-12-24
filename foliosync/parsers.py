@@ -126,7 +126,7 @@ def parse_csv(data: bytes) -> Portfolio:
     for row in rows:
         name = row.get(cols["name"], "").strip()
         qty = _to_float(row.get(cols["quantity"]))
-        if not name or qty <= 0:
+        if not name or qty <= 0 or name.lower().rstrip(":") in ("total", "grand total"):
             continue
         price = _to_float(row.get(cols["price"]))
         invested = _to_float(row.get(cols["invested"])) or _to_float(row.get(cols["avg_cost"])) * qty

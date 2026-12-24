@@ -67,3 +67,9 @@ def test_short_footer_row_is_skipped():
 def test_excel_file_gets_a_useful_message():
     with pytest.raises(ParseError, match="save it as CSV"):
         parse_file("holdings.xlsx", b"PK\x03\x04")
+
+
+@pytest.mark.parametrize("label", ["Total", "TOTAL:", "Grand Total"])
+def test_totals_row_is_not_a_holding(label):
+    csv = f"Symbol,Qty,Avg cost,LTP\nTCS,1,10,12\nINFY,2,10,12\n{label},3,30,36\n".encode()
+    assert [h.name for h in parse_csv(csv).holdings] == ["TCS", "INFY"]
