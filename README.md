@@ -3,11 +3,25 @@
 A portfolio tracker for Indian investors: upload a broker holdings CSV or a mutual fund CAS PDF
 and see where your money is, how concentrated it is, and which of today's headlines touch it.
 
-**Live demo:** https://stock-portfolio-tracker-ubjy.onrender.com (on a free server, so the first load can take a minute)
+**[Live demo](https://stock-portfolio-tracker-ubjy.onrender.com)** · [Portfolio](https://portfolio-coral-two-53.vercel.app)
+
+[![tests](https://github.com/Aasritha6/stock-portfolio-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/Aasritha6/stock-portfolio-tracker/actions/workflows/tests.yml)
 
 ![Holdings tab with the made-up sample portfolio](docs/holdings.png)
 
-*The app running on the made-up sample portfolio, without API keys.*
+*Holdings tab with the made-up sample portfolio.*
+
+![News impact tab: today's headlines matched to holdings](docs/news.png)
+
+*News impact tab in the live demo, with real headlines and a real model (`openai/gpt-oss-120b` on Groq).*
+
+## Try it in a minute
+
+The demo runs on a free server, so the first load can take a minute.
+
+1. Click "Use sample portfolio" in the sidebar.
+2. Open "News impact" and press "Check today's news".
+3. Open "Market" for Nifty breadth, 52-week highs and IPOs.
 
 ## What it does
 
@@ -92,5 +106,5 @@ weights are sent to Groq when you use the News impact tab; quantities, PAN and f
   full value as profit.
 - Semicolon, tab and UTF-16 files, headings like `Avg. Cost (₹)` and numbers like `1,300/-` are rejected with
   an error. A fund CSV is treated as stocks, so it has no fund house view. `(5)` is read as 5, not -5.
-- The Groq and Anakin Wire calls are tested with fake replies only; the current default model has not been
-  called for real yet.
+- The automated tests use fake Groq and Anakin Wire replies. The real services were checked by hand on
+  24 December 2026, with the sample portfolio.
