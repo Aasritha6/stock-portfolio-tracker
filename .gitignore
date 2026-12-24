@@ -1,16 +1,6 @@
-# Python
-**/__pycache__/
-*.py[cod]
-*.pyo
-venv/
 .env
-
-# Node
-node_modules/
-dist/
-.vite/
-
-# System
-.DS_Store
-Thumbs.db
-*.log
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/

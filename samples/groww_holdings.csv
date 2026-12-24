@@ -1,0 +1,14 @@
+Name,Sample Investor,,,,,,
+Unique Client Code,0000000000,,,,,,
+,,,,,,,
+Holdings statement for stocks as on 01-01-2026,,,,,,,
+,,,,,,,
+Summary,,,,,,,
+Invested Value,96500,,,,,,
+Closing Value,101800,,,,,,
+Unrealised P&L,5300,,,,,,
+,,,,,,,
+Stock Name,ISIN,Quantity,Average buy price,Buy value,Closing price,Closing value,Unrealised P&L
+EXAMPLE FOODS LTD,INE000X01011,50,1250.00,62500.00,1300.00,65000.00,2500.00
+EXAMPLE POWER LTD,INE000X01029,100,250.00,25000.00,290.00,29000.00,4000.00
+EXAMPLE TEXTILES LTD,INE000X01037,20,450.00,9000.00,390.00,7800.00,-1200.00

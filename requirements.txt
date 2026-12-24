@@ -1,0 +1,13 @@
+streamlit>=1.35
+plotly>=5.18
+pandas>=2.0
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart
+python-dotenv
+httpx>=0.27
+groq>=0.9
+casparser>=1.0
+pypdfium2>=4.0
+pytest>=8.0
+reportlab>=4.0

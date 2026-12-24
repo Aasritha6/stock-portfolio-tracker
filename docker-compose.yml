@@ -1,12 +1,7 @@
-version: '3.8'
-
 services:
   foliosync:
     build: .
     ports:
-      - "8000:8000"
-    env_file:
-      - backend/.env
-    environment:
-      - CORS_ORIGINS=http://localhost:8000
+      - "8501:8501"
+    env_file: .env
     restart: unless-stopped
