@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from foliosync.parsers import Portfolio
+from stock_portfolio_tracker.parsers import Portfolio
 
 
 def summary(p: Portfolio) -> dict:

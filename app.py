@@ -1,4 +1,4 @@
-"""FolioSync: upload a holdings CSV or CAS statement, see where your money is
+"""Stock Portfolio Tracker: upload a holdings CSV or CAS statement, see where your money is
 concentrated and which of today's headlines touch it.
 
     streamlit run app.py
@@ -12,11 +12,11 @@ import plotly.express as px
 import streamlit as st
 from dotenv import load_dotenv
 
-from foliosync import analytics, insights, market
-from foliosync.parsers import ParseError, PasswordRequired, parse_file
+from stock_portfolio_tracker import analytics, insights, market
+from stock_portfolio_tracker.parsers import ParseError, PasswordRequired, parse_file
 
 load_dotenv()
-st.set_page_config(page_title="FolioSync", layout="wide")
+st.set_page_config(page_title="Stock Portfolio Tracker", layout="wide")
 st.markdown(
     "<style>.block-container{padding-top:1.8rem;max-width:1200px}"
     "[data-testid='stMetricValue']{font-size:1.45rem}</style>",
@@ -38,7 +38,7 @@ def inr(x: float) -> str:
 
 
 # ── load ───────────────────────────────────────────────────────────────────────
-st.sidebar.markdown("### FolioSync")
+st.sidebar.markdown("### Stock Portfolio Tracker")
 upload = st.sidebar.file_uploader("Holdings CSV or CAS PDF", type=["csv", "pdf"])
 password = st.sidebar.text_input("PDF password (often your PAN)", type="password") if upload and upload.name.lower().endswith(".pdf") else ""
 use_sample = st.sidebar.button("Use sample portfolio", use_container_width=True)
@@ -56,7 +56,7 @@ if st.session_state.get("file") != previous:
     st.session_state.pop("impact", None)  # alerts from the old portfolio no longer apply
 
 if "file" not in st.session_state:
-    st.title("FolioSync")
+    st.title("Stock Portfolio Tracker")
     st.write(
         "Upload a holdings CSV (Zerodha and Groww style layouts) or a CAMS-style CAS PDF. You'll get "
         "allocation, concentration and P&L per holding, plus which of today's market "

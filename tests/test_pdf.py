@@ -1,8 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from foliosync.api import app
-from foliosync.parsers import ParseError, PasswordRequired, parse_file
+from stock_portfolio_tracker.api import app
+from stock_portfolio_tracker.parsers import ParseError, PasswordRequired, parse_file
 from make_pdf import FUND_LINES, cams_summary_pdf, text_pdf
 
 PAN = "ABCDE1234F"  # made up

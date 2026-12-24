@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from foliosync import analytics
-from foliosync.insights import clean
-from foliosync.parsers import Holding, ParseError, Portfolio, _parse_cas_text, parse_csv
+from stock_portfolio_tracker import analytics
+from stock_portfolio_tracker.insights import clean
+from stock_portfolio_tracker.parsers import Holding, ParseError, Portfolio, _parse_cas_text, parse_csv
 
 SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "zerodha_holdings.csv"
 

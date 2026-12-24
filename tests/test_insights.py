@@ -3,9 +3,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from foliosync import insights, market
-from foliosync.api import app
-from foliosync.parsers import Holding, Portfolio
+from stock_portfolio_tracker import insights, market
+from stock_portfolio_tracker.api import app
+from stock_portfolio_tracker.parsers import Holding, Portfolio
 
 PORTFOLIO = Portfolio([Holding("INFY", "stock", 1, 100, 120)], "test")
 

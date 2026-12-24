@@ -11,8 +11,8 @@ import os
 
 from groq import Groq, GroqError
 
-from foliosync.analytics import weights
-from foliosync.parsers import Portfolio
+from stock_portfolio_tracker.analytics import weights
+from stock_portfolio_tracker.parsers import Portfolio
 
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 

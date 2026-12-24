@@ -1,4 +1,4 @@
-# FolioSync
+# Stock Portfolio Tracker
 
 A portfolio tracker for Indian investors: upload a broker holdings CSV or a mutual fund CAS PDF
 and see where your money is, how concentrated it is, and which of today's headlines touch it.
@@ -29,7 +29,7 @@ key. The News impact tab needs `GROQ_API_KEY` and `ANAKIN_API_KEY` in `.env`, an
 needs `ANAKIN_API_KEY`; without them, those tabs show a message saying which key is missing.
 
 Tests: `pytest -q` (no keys or network needed).
-REST API: `uvicorn foliosync.api:app --port 8000`, then open http://localhost:8000/docs.
+REST API: `uvicorn stock_portfolio_tracker.api:app --port 8000`, then open http://localhost:8000/docs.
 Docker: `docker compose up --build`, then open http://localhost:8501.
 
 ## Results
@@ -48,11 +48,11 @@ The holdings count, invested and current value are checked in `tests/test_csv.py
 | File | Job |
 |---|---|
 | `app.py` | Streamlit page |
-| `foliosync/parsers.py` | CSV or PDF to a `Portfolio` |
-| `foliosync/analytics.py` | totals, weights, concentration, fund house totals, best and worst |
-| `foliosync/insights.py` | matches headlines to holdings through Groq and checks the answer |
-| `foliosync/market.py` | Anakin Wire client with polling, a timeout and a cache |
-| `foliosync/api.py` | FastAPI routes |
+| `stock_portfolio_tracker/parsers.py` | CSV or PDF to a `Portfolio` |
+| `stock_portfolio_tracker/analytics.py` | totals, weights, concentration, fund house totals, best and worst |
+| `stock_portfolio_tracker/insights.py` | matches headlines to holdings through Groq and checks the answer |
+| `stock_portfolio_tracker/market.py` | Anakin Wire client with polling, a timeout and a cache |
+| `stock_portfolio_tracker/api.py` | FastAPI routes |
 
 **CSV.** The header is the first line that has both a name column and a quantity column. Column names
 are matched against a list of known names. If there is no cost column or no current price column,
