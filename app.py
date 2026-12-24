@@ -58,7 +58,7 @@ if st.session_state.get("file") != previous:
 if "file" not in st.session_state:
     st.title("FolioSync")
     st.write(
-        "Upload a Zerodha / Groww holdings CSV or a CAMS / KFintech CAS PDF. You'll get "
+        "Upload a holdings CSV (Zerodha and Groww style layouts) or a CAMS-style CAS PDF. You'll get "
         "allocation, concentration and P&L per holding, plus which of today's market "
         "headlines are relevant to what you own."
     )

@@ -1,9 +1,8 @@
 """Ask the LLM which of today's headlines matter for *these* holdings.
 
 The model gets the headlines and the largest holdings with their weights, and
-must answer in a fixed JSON schema. Anything it says about a holding that isn't
-in the portfolio is dropped, and every alert must quote one of the headlines it
-was given, so it can't invent news.
+must answer in a fixed JSON schema. Alerts that name a holding or a headline it
+was not given are dropped. The summary and the explanations are not checked.
 """
 from __future__ import annotations
 

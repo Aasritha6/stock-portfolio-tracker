@@ -10,7 +10,7 @@ and see where your money is, how concentrated it is, and which of today's headli
 ## What it does
 
 - Reads holdings CSVs with different column names and with title rows above the table.
-- Reads CAMS / KFintech CAS PDFs, including password-protected ones.
+- Reads CAMS-style CAS PDFs, including password-protected ones (tested on a generated PDF only).
 - Shows weight and P&L per holding, concentration, and mutual fund exposure per fund house.
 - With API keys, asks an LLM which of today's headlines relate to your holdings, and shows a
   market tab (Nifty breadth, 52-week highs, IPOs).
@@ -67,12 +67,14 @@ usually called diversified and over 2,500 concentrated. Effective holdings is 10
 
 **News impact.** The LLM (`openai/gpt-oss-120b` on Groq by default, changed with `GROQ_MODEL`) must answer
 in JSON. An empty or malformed answer is shown as an error. Alerts that name a holding you don't own, or a headline
-number that wasn't in the list, are dropped. The text of the explanation itself is not checked.
+number that wasn't in the list, are dropped. The summary and the
+explanations are not checked, so they can still be wrong.
 
-**Market data.** Good results are cached for five minutes. A failed feed is remembered for one minute,
+**Market data.** Good results are cached for five minutes. A failed request is remembered for one minute,
 so it doesn't slow every click but recovers soon after an outage.
 
-**Privacy.** Files are parsed in memory and the app does not save them to disk. Holding names and
+**Privacy.** The Streamlit app parses files in memory and does not save them to disk. The REST API
+may hold an upload over 1 MB in a temporary file while it reads it. Holding names and
 weights are sent to Groq when you use the News impact tab; quantities, PAN and folio numbers are not.
 
 ## Known limits
@@ -83,6 +85,9 @@ weights are sent to Groq when you use the News impact tab; quantities, PAN and f
 - Excel files are not read. Groww and Zerodha Console give `.xlsx`, so save those as CSV first.
 - NSDL and CDSL statements are not supported.
 - Zerodha Console's pledged quantities are ignored; only "Quantity Available" is counted.
-- A holding whose price cell is blank counts as zero value.
+- A blank price counts as zero value, and a blank cost counts as zero cost, which shows the holding's
+  full value as profit.
+- Semicolon, tab and UTF-16 files, headings like `Avg. Cost (₹)` and numbers like `1,300/-` are rejected with
+  an error. A fund CSV is treated as stocks, so it has no fund house view. `(5)` is read as 5, not -5.
 - The Groq and Anakin Wire calls are tested with fake replies only; the current default model has not been
   called for real yet.
