@@ -36,7 +36,10 @@ def completion(content):
     completion("not json"),
     completion("[]"),
     completion(None),
-], ids=["offline", "rate limit", "not json", "wrong shape", "empty"])
+    completion('{"alerts": 5}'),
+    httpx.Response(200, json={"id": "1", "choices": []}),
+    httpx.Response(200, html="<html>login</html>"),
+], ids=["offline", "rate limit", "not json", "wrong shape", "empty", "alerts not a list", "no choices", "web page"])
 def test_groq_problems_become_insight_errors(fake_groq, reply):
     fake_groq(reply)
     with pytest.raises(insights.InsightError):
@@ -82,3 +85,12 @@ def test_empty_answer_has_its_own_message(fake_groq):
     fake_groq(completion(""))
     with pytest.raises(insights.InsightError, match="empty"):
         insights.analyse(PORTFOLIO, ["Rupee rises"])
+
+
+def test_infinite_headline_number_and_null_text_are_handled(fake_groq):
+    fake_groq(completion('{"summary": null, "alerts": ['
+                         '{"holding": "INFY", "headline": Infinity, "direction": "mixed", "why": "x"},'
+                         '{"holding": "INFY", "headline": 1, "direction": "mixed", "why": null}]}'))
+    out = insights.analyse(PORTFOLIO, ["Rupee rises"])
+    assert out["summary"] == ""
+    assert [a["why"] for a in out["alerts"]] == [""]

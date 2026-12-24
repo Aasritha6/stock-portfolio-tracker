@@ -68,14 +68,17 @@ def analyse(portfolio: Portfolio, news: list[str], top_n: int = 12) -> dict:
     except GroqError as exc:
         raise InsightError(f"the Groq request failed ({type(exc).__name__})") from exc
 
-    content = resp.choices[0].message.content
+    try:
+        content = resp.choices[0].message.content
+    except (AttributeError, IndexError, TypeError) as exc:
+        raise InsightError("the Groq reply was not in the expected format") from exc
     if not content:
         raise InsightError("the model returned an empty answer")
     try:
         answer = json.loads(content)
     except ValueError as exc:
         raise InsightError("the model's answer was not valid JSON") from exc
-    if not isinstance(answer, dict):
+    if not isinstance(answer, dict) or not isinstance(answer.get("alerts") or [], list):
         raise InsightError("the model's answer was not in the expected format")
     return clean(answer, {name for name, _ in w}, news)
 
@@ -90,9 +93,9 @@ def clean(raw: dict, holdings: set[str], news: list[str]) -> dict:
         holding = by_lower.get(str(a.get("holding", "")).strip().lower())
         try:
             idx = int(a.get("headline"))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
         if holding and 1 <= idx <= len(news) and a.get("direction") in ("positive", "negative", "mixed"):
             alerts.append({"holding": holding, "headline": news[idx - 1],
-                           "direction": a["direction"], "why": str(a.get("why", "")).strip()})
-    return {"summary": str(raw.get("summary", "")).strip(), "alerts": alerts}
+                           "direction": a["direction"], "why": str(a.get("why") or "").strip()})
+    return {"summary": str(raw.get("summary") or "").strip(), "alerts": alerts}
