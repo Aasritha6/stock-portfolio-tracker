@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import re
 from dataclasses import asdict, dataclass, field
 
@@ -227,9 +228,17 @@ def _parse_cas_text(text: str) -> Portfolio | None:
     return Portfolio(holdings=holdings, source="cas", investor={"name": name.group(1).strip() if name else ""})
 
 
+def _check_numbers(portfolio: Portfolio) -> None:
+    for h in portfolio.holdings:
+        numbers = (h.quantity, h.price, h.invested, h.current_value)
+        if not all(math.isfinite(n) and n >= 0 for n in numbers):
+            raise ParseError(f"{h.name} has a negative or impossibly large number. Check that row.")
+
+
 def parse_file(filename: str, data: bytes, password: str = "") -> Portfolio:
-    if filename.lower().endswith(".pdf"):
-        return parse_cas_pdf(data, password)
-    if filename.lower().endswith((".xls", ".xlsx")):
+    name = filename.lower()
+    if name.endswith((".xls", ".xlsx")):
         raise ParseError("Excel files are not supported. Open it and save it as CSV first.")
-    return parse_csv(data)
+    portfolio = parse_cas_pdf(data, password) if name.endswith(".pdf") else parse_csv(data)
+    _check_numbers(portfolio)
+    return portfolio

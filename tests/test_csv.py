@@ -73,3 +73,10 @@ def test_excel_file_gets_a_useful_message():
 def test_totals_row_is_not_a_holding(label):
     csv = f"Symbol,Qty,Avg cost,LTP\nTCS,1,10,12\nINFY,2,10,12\n{label},3,30,36\n".encode()
     assert [h.name for h in parse_csv(csv).holdings] == ["TCS", "INFY"]
+
+
+@pytest.mark.parametrize("rows", ["TCS,1e400,10,12", "TCS,1,10,1e400", "TCS,1,-10,12", "TCS,1,10,-12\nINFY,1,10,12"],
+                         ids=["huge quantity", "huge price", "negative cost", "negative price"])
+def test_impossible_numbers_are_an_error(rows):
+    with pytest.raises(ParseError, match="TCS"):
+        parse_file("x.csv", f"Symbol,Qty,Avg cost,LTP\n{rows}\n".encode())
