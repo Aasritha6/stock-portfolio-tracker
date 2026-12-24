@@ -19,11 +19,14 @@ def summary(p: Portfolio) -> dict:
 
 
 def weights(p: Portfolio) -> dict[str, float]:
-    """Share of total current value per holding, in percent."""
+    """Share of total current value per holding, in percent. The same name in two folios is added up."""
     total = sum(h.current_value for h in p.holdings)
     if not total:
         return {}
-    return {h.name: 100 * h.current_value / total for h in p.holdings}
+    out: dict[str, float] = defaultdict(float)
+    for h in p.holdings:
+        out[h.name] += 100 * h.current_value / total
+    return dict(out)
 
 
 def concentration(p: Portfolio) -> dict:

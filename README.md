@@ -84,7 +84,5 @@ weights are sent to Groq when you use the News impact tab; quantities, PAN and f
 - NSDL and CDSL statements are not supported.
 - Zerodha Console's pledged quantities are ignored; only "Quantity Available" is counted.
 - A holding whose price cell is blank counts as zero value.
-- The same fund held in two folios is counted once in the weights, so concentration is wrong for
-  such a portfolio. The totals are still right.
 - The Groq and Anakin Wire calls are tested with fake replies only; the current default model has not been
   called for real yet.

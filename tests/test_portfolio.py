@@ -88,3 +88,10 @@ def test_llm_alerts_are_checked_against_real_holdings_and_headlines():
     out = clean(raw, {"INFY", "TCS"}, ["Rupee strengthens against dollar"])
     assert out["alerts"] == [{"holding": "INFY", "headline": "Rupee strengthens against dollar",
                               "direction": "negative", "why": "rupee"}]
+
+
+def test_same_fund_in_two_folios_is_added_up():
+    p = Portfolio([Holding("F", "mf", 1, 50, 50), Holding("F", "mf", 1, 50, 50), Holding("G", "mf", 1, 100, 100)], "cas")
+    assert analytics.weights(p) == {"F": 50, "G": 50}
+    c = analytics.concentration(p)
+    assert (c["hhi"], c["effective_n"]) == (5000, 2.0)
