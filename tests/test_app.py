@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from stock_portfolio_tracker import insights, market
+from stock_portfolio_tracker import insights, limits, market
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -89,3 +89,25 @@ def test_ipo_lists_are_shown(app, monkeypatch):
     open_with_feeds(app, monkeypatch, {"data": {"recently_listed": [{"company": "Example IPO"}]}})
     assert not app.exception
     assert "**Recently listed**" in [m.value for m in app.markdown]
+
+
+def test_page_says_when_keys_are_missing(app):
+    app.run()
+    click(app, "Use sample portfolio")
+    assert "No language model is used" in app.info[0].value
+
+
+def test_news_check_stops_at_the_limit(app, monkeypatch):
+    calls = []
+    monkeypatch.setenv("GROQ_API_KEY", "not-a-real-key")
+    monkeypatch.setenv("ANAKIN_API_KEY", "not-a-real-key")
+    monkeypatch.setattr(market, "call_wire", lambda *args: [])
+    monkeypatch.setattr(market, "headlines", lambda: ["Rupee rises"])
+    monkeypatch.setattr(insights, "analyse", lambda p, news: calls.append(1) or {"summary": "ok", "alerts": []})
+    monkeypatch.setattr(limits, "NEWS", limits.DailyLimits("test", per_visitor=1, total=9))
+    app.run()
+    click(app, "Use sample portfolio")
+    click(app, "Check today's news")
+    click(app, "Check today's news")
+    assert calls == [1]
+    assert "your limit of 1" in app.warning[0].value
